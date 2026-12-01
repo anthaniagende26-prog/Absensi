@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AbsenKu — Sistem Absensi Kerja Modern</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- SheetJS (XLSX) CDN -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header / Navbar -->
+    <header class="topbar no-print">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 11l3 3L22 4" />
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title-row">
+              <h1 class="brand-name">AbsenKu</h1>
+              <span id="demoBadge" class="demo-pill" title="Data contoh aktif">Mode Demo</span>
+            </div>
+            <p class="brand-sub">Sistem Absensi &amp; Rekap Kehadiran Modern</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <div id="saveIndicator" class="save-indicator" aria-live="polite">
+            <span class="save-dot"></span>
+            <span id="saveText">Tersimpan otomatis</span>
+          </div>
+
+          <button type="button" id="btnAddEmployee" class="btn btn-primary">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+            <span>Tambah Karyawan</span>
+          </button>
+
+          <button type="button" id="btnExportExcel" class="btn btn-teal">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 18 15 15"/></svg>
+            <span>Unduh Excel (.xlsx)</span>
+          </button>
+
+          <button type="button" id="btnPrint" class="btn btn-outline">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            <span>Cetak</span>
+          </button>
+
+          <button type="button" id="btnResetDemo" class="btn btn-ghost-danger" title="Kembalikan data contoh awal">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+            <span>Reset Demo</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Print-only Header -->
+    <div class="print-header">
+      <h1>AbsenKu — Laporan Rekap Absensi</h1>
+      <p id="printSubtitle"></p>
+    </div>
+
+    <main class="main-container">
+      <!-- Metric Summary Cards -->
+      <section class="metrics-grid" aria-label="Ringkasan Metrik Kehadiran">
+        <article class="metric-card metric-total">
+          <div class="metric-head">
+            <span class="metric-label">Total Karyawan</span>
+            <span class="metric-icon">👥</span>
+          </div>
+          <div class="metric-value" id="metricTotal">0</div>
+          <div class="metric-foot" id="metricTotalSub">Aktif terdaftar</div>
+        </article>
+
+        <article class="metric-card metric-hadir">
+          <div class="metric-head">
+            <span class="metric-label">Hadir</span>
+            <span class="metric-icon">✓</span>
+          </div>
+          <div class="metric-value" id="metricHadir">0</div>
+          <div class="metric-foot" id="metricHadirSub">Tepat waktu</div>
+        </article>
+
+        <article class="metric-card metric-terlambat">
+          <div class="metric-head">
+            <span class="metric-label">Terlambat</span>
+            <span class="metric-icon">⏰</span>
+          </div>
+          <div class="metric-value" id="metricTerlambat">0</div>
+          <div class="metric-foot" id="metricTerlambatSub">Melewati jam masuk</div>
+        </article>
+
+        <article class="metric-card metric-izin">
+          <div class="metric-head">
+            <span class="metric-label">Izin / Sakit / Cuti</span>
+            <span class="metric-icon">📋</span>
+          </div>
+          <div class="metric-value" id="metricTidakHadir">0</div>
+          <div class="metric-foot" id="metricTidakHadirSub">0 Izin · 0 Sakit · 0 Cuti</div>
+        </article>
+
+        <article class="metric-card metric-rate">
+          <div class="metric-head">
+            <span class="metric-label">Tingkat Kehadiran</span>
+            <span class="metric-icon">📈</span>
+          </div>
+          <div class="metric-value" id="metricRate">0%</div>
+          <div class="metric-foot" id="metricLiburSub">0 Libur</div>
+        </article>
+      </section>
+
+      <!-- Mode Switcher & Filter Toolbar -->
+      <section class="toolbar-card no-print">
+        <div class="toolbar-top">
+          <!-- 3 Main Recap Modes -->
+          <div class="mode-tabs" role="tablist" aria-label="Mode Rekap Absensi">
+            <button type="button" class="mode-tab active" data-mode="daily" role="tab" aria-selected="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              <span>Harian</span>
+            </button>
+            <button type="button" class="mode-tab" data-mode="weekly" role="tab" aria-selected="false">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="22"/><line x1="15" y1="10" x2="15" y2="22"/></svg>
+              <span>Mingguan</span>
+            </button>
+            <button type="button" class="mode-tab" data-mode="monthly" role="tab" aria-selected="false">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span>Bulanan</span>
+            </button>
+          </div>
+
+          <!-- Period Controls -->
+          <div class="period-controls">
+            <button type="button" id="btnPrevPeriod" class="btn-icon" title="Periode sebelumnya" aria-label="Periode sebelumnya">‹</button>
+
+            <div id="dailyPickerWrap" class="period-input-wrap">
+              <input type="date" id="datePicker" class="input-control" aria-label="Pilih tanggal" />
+            </div>
+            <div id="weeklyPickerWrap" class="period-input-wrap hidden">
+              <span id="weekRangeLabel" class="period-label"></span>
+            </div>
+            <div id="monthlyPickerWrap" class="period-input-wrap hidden">
+              <input type="month" id="monthPicker" class="input-control" aria-label="Pilih bulan" />
+            </div>
+
+            <button type="button" id="btnNextPeriod" class="btn-icon" title="Periode berikutnya" aria-label="Periode berikutnya">›</button>
+            <button type="button" id="btnToday" class="btn btn-soft">Hari Ini</button>
+          </div>
+        </div>
+
+        <div class="toolbar-bottom">
+          <!-- Search & Filters -->
+          <div class="filter-group">
+            <div class="search-box">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="search" id="searchInput" placeholder="Cari nama, NIK, atau divisi..." />
+            </div>
+
+            <select id="statusFilter" class="input-control" aria-label="Filter status">
+              <option value="ALL">Semua Status</option>
+              <option value="Hadir">Hadir</option>
+              <option value="Terlambat">Terlambat</option>
+              <option value="Izin">Izin</option>
+              <option value="Sakit">Sakit</option>
+              <option value="Cuti">Cuti</option>
+              <option value="Libur">Libur</option>
+            </select>
+
+            <select id="divisionFilter" class="input-control" aria-label="Filter divisi">
+              <option value="ALL">Semua Divisi</option>
+            </select>
+          </div>
+
+          <!-- Quick Bulk Actions (Daily Mode) -->
+          <div id="dailyBulkActions" class="bulk-actions">
+            <button type="button" id="btnMarkAllPresent" class="btn btn-soft-emerald" title="Tandai semua karyawan yang tampil sebagai Hadir sesuai shift">
+              ✓ Semua Hadir (Shift)
+            </button>
+            <button type="button" id="btnMarkAllHoliday" class="btn btn-soft-slate" title="Tandai semua karyawan yang tampil sebagai Libur">
+              ☀ Tandai Libur
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Main Content Panel -->
+      <section class="content-card">
+        <div class="content-header">
+          <div>
+            <h2 id="viewTitle" class="view-title">Absensi Harian</h2>
+            <p id="viewSubtitle" class="view-subtitle">Kelola status, jam masuk/pulang, dan catatan harian</p>
+          </div>
+          <div class="legend-pills" aria-label="Legenda Status">
+            <span class="badge badge-hadir">Hadir</span>
+            <span class="badge badge-terlambat">Terlambat</span>
+            <span class="badge badge-izin">Izin</span>
+            <span class="badge badge-sakit">Sakit</span>
+            <span class="badge badge-cuti">Cuti</span>
+            <span class="badge badge-libur">Libur</span>
+          </div>
+        </div>
+
+        <!-- Daily View -->
+        <div id="dailyView" class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Karyawan</th>
+                <th>Shift</th>
+                <th>Status Kehadiran</th>
+                <th>Jam Masuk</th>
+                <th>Jam Pulang</th>
+                <th>Durasi</th>
+                <th>Catatan</th>
+                <th class="no-print text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="dailyTableBody"></tbody>
+          </table>
+        </div>
+
+        <!-- Weekly View -->
+        <div id="weeklyView" class="table-wrap hidden">
+          <table class="data-table weekly-table">
+            <thead id="weeklyTableHead"></thead>
+            <tbody id="weeklyTableBody"></tbody>
+          </table>
+        </div>
+
+        <!-- Monthly View -->
+        <div id="monthlyView" class="hidden">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Karyawan</th>
+                  <th class="text-center">Hadir</th>
+                  <th class="text-center">Terlambat</th>
+                  <th class="text-center">Izin</th>
+                  <th class="text-center">Sakit</th>
+                  <th class="text-center">Cuti</th>
+                  <th class="text-center">Libur</th>
+                  <th class="text-center">Rata-rata Masuk</th>
+                  <th class="text-center">Rata-rata Pulang</th>
+                  <th class="text-center">Total Jam</th>
+                  <th class="text-center">Kehadiran</th>
+                </tr>
+              </thead>
+              <tbody id="monthlyTableBody"></tbody>
+            </table>
+          </div>
+
+          <!-- Monthly Attendance Log Preview -->
+          <div class="log-section">
+            <div class="log-header">
+              <div>
+                <h3>Log Absensi Bulanan</h3>
+                <p id="monthlyLogSubtitle" class="view-subtitle">Rincian harian lengkap dengan Jam Masuk &amp; Jam Pulang (disertakan dalam ekspor Excel)</p>
+              </div>
+              <select id="logEmployeeFilter" class="input-control no-print" aria-label="Filter log per karyawan">
+                <option value="ALL">Semua Karyawan</option>
+              </select>
+            </div>
+            <div class="table-wrap log-table-wrap">
+              <table class="data-table compact-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Karyawan</th>
+                    <th>Shift</th>
+                    <th>Status</th>
+                    <th>Jam Masuk</th>
+                    <th>Jam Pulang</th>
+                    <th>Durasi</th>
+                    <th>Catatan</th>
+                  </tr>
+                </thead>
+                <tbody id="monthlyLogBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="emptyState" class="empty-state hidden">
+          <div class="empty-icon">🔍</div>
+          <h3>Tidak ada data yang sesuai</h3>
+          <p>Coba ubah kata kunci pencarian, filter status, atau tambah karyawan baru.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal: Add / Edit Employee -->
+  <div id="employeeModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="employeeModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="employeeModalTitle">Tambah Karyawan Baru</h3>
+        <button type="button" class="modal-close" data-close-modal="employeeModal" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="employeeForm" class="modal-body">
+        <input type="hidden" id="empId" />
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="empName">Nama Lengkap <span class="req">*</span></label>
+            <input type="text" id="empName" class="input-control" placeholder="Contoh: Rina Kartika" required />
+          </div>
+          <div class="form-field">
+            <label for="empCode">NIK / ID Karyawan <span class="req">*</span></label>
+            <input type="text" id="empCode" class="input-control" placeholder="Contoh: EMP-009" required />
+          </div>
+          <div class="form-field">
+            <label for="empRole">Jabatan <span class="req">*</span></label>
+            <input type="text" id="empRole" class="input-control" placeholder="Contoh: Product Designer" required />
+          </div>
+          <div class="form-field">
+            <label for="empDivision">Divisi <span class="req">*</span></label>
+            <input type="text" id="empDivision" class="input-control" placeholder="Contoh: Produk &amp; Desain" required />
+          </div>
+          <div class="form-field form-field-full">
+            <label for="empShiftPreset">Shift Kerja</label>
+            <select id="empShiftPreset" class="input-control">
+              <option value="Pagi (08:00 - 17:00)|08:00|17:00">Shift Pagi (08:00 - 17:00)</option>
+              <option value="Fleksibel (09:00 - 18:00)|09:00|18:00">Shift Fleksibel (09:00 - 18:00)</option>
+              <option value="Siang (13:00 - 21:00)|13:00|21:00">Shift Siang (13:00 - 21:00)</option>
+              <option value="Custom|08:00|17:00">Atur Jam Manual...</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="empShiftStart">Jam Masuk Shift</label>
+            <input type="time" id="empShiftStart" class="input-control" value="08:00" required />
+          </div>
+          <div class="form-field">
+            <label for="empShiftEnd">Jam Pulang Shift</label>
+            <input type="time" id="empShiftEnd" class="input-control" value="17:00" required />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="employeeModal">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Karyawan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Quick Edit Attendance (from Weekly Grid) -->
+  <div id="attendanceModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="attendanceModalTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 id="attendanceModalTitle">Edit Absensi</h3>
+        <button type="button" class="modal-close" data-close-modal="attendanceModal" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="attendanceForm" class="modal-body">
+        <input type="hidden" id="attEmpId" />
+        <input type="hidden" id="attDate" />
+        <p id="attContextInfo" class="att-context-info"></p>
+
+        <div class="form-grid">
+          <div class="form-field form-field-full">
+            <label for="attStatus">Status Kehadiran</label>
+            <select id="attStatus" class="input-control">
+              <option value="Hadir">Hadir</option>
+              <option value="Terlambat">Terlambat</option>
+              <option value="Izin">Izin</option>
+              <option value="Sakit">Sakit</option>
+              <option value="Cuti">Cuti</option>
+              <option value="Libur">Libur</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="attCheckIn">Jam Masuk</label>
+            <input type="time" id="attCheckIn" class="input-control" />
+          </div>
+          <div class="form-field">
+            <label for="attCheckOut">Jam Pulang</label>
+            <input type="time" id="attCheckOut" class="input-control" />
+          </div>
+          <div class="form-field form-field-full">
+            <label for="attNote">Catatan</label>
+            <input type="text" id="attNote" class="input-control" placeholder="Tambahkan catatan opsional..." />
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="attendanceModal">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container no-print" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
